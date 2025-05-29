@@ -1,17 +1,23 @@
 import { exec } from "@actions/exec";
-import hasYarn from "has-yarn";
-import hasPNPM from "has-pnpm";
+import { detect } from 'package-manager-detector/detect'
 
 import process from 'process';
 import path from 'path';
-import fs from 'fs';
 
-function hasBun(cwd = process.cwd()) {
-	return fs.existsSync(path.resolve(cwd, 'bun.lockb'));
+/**
+ * Parameters for execSizeLimit method
+ */
+interface ExecSizeLimitParams {
+  branch?: string;
+  skipInstall?: boolean;
+  skipBuild?: boolean;
+  buildScript?: string;
+  cleanScript?: string;
+  windowsVerbatimArguments?: boolean;
+  directory?: string;
+  script?: string;
+  packageManager?: string;
 }
-
-const INSTALL_STEP = "install";
-const BUILD_STEP = "build";
 
 class Term {
   /**
@@ -21,21 +27,28 @@ class Term {
    * @param directory The current directory
    * @returns The detected package manager in use, one of `yarn`, `pnpm`, `npm`, `bun`
    */
-  getPackageManager(directory?: string): string {
-    return hasYarn(directory) ? "yarn" : hasPNPM(directory) ? "pnpm" : hasBun(directory) ? "bun" : "npm";
+  async getPackageManager(directory?: string) {
+    return (await detect({
+      cwd: path.resolve(process.cwd(), directory),
+      stopDir: path.resolve(process.cwd())
+    }))?.name || "npm";
   }
 
   async execSizeLimit(
-    branch?: string,
-    skipStep?: string,
-    buildScript?: string,
-    cleanScript?: string,
-    windowsVerbatimArguments?: boolean,
-    directory?: string,
-    script?: string,
-    packageManager?: string
+    {
+      branch,
+      skipInstall,
+      skipBuild,
+      buildScript,
+      cleanScript,
+      windowsVerbatimArguments,
+      directory,
+      script,
+      packageManager
+    }: ExecSizeLimitParams
   ): Promise<{ status: number; output: string }> {
-    const manager = packageManager || this.getPackageManager(directory);
+
+    const manager = packageManager || await this.getPackageManager(directory);
     let output = "";
 
     if (branch) {
@@ -48,13 +61,13 @@ class Term {
       await exec(`git checkout -f ${branch}`);
     }
 
-    if (skipStep !== INSTALL_STEP && skipStep !== BUILD_STEP) {
+    if (!skipInstall) {
       await exec(`${manager} install`, [], {
         cwd: directory
       });
     }
 
-    if (skipStep !== BUILD_STEP) {
+    if (!skipBuild) {
       const script = buildScript || "build";
       await exec(`${manager} run ${script}`, [], {
         cwd: directory

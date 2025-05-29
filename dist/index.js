@@ -21912,48 +21912,6 @@ module.exports.MaxBufferError = MaxBufferError;
 
 /***/ }),
 
-/***/ 3974:
-/***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
-
-"use strict";
-
-const fs_1 = __nccwpck_require__(7147);
-const path_1 = __nccwpck_require__(1017);
-const pnpmLockFiles = ['shrinkwrap.yaml', 'pnpm-lock.yaml'];
-/**
- * Check if a project is using pnpm.
- *
- * @param {string} [cwd=process.cwd()] Current working directory
- * @returns {boolean}
- */
-function hasPNPM(cwd = process.cwd()) {
-    return pnpmLockFiles.some(lockFile => {
-        const lockFilePath = path_1.resolve(cwd, lockFile);
-        return fs_1.existsSync(lockFilePath);
-    });
-}
-module.exports = hasPNPM;
-
-
-/***/ }),
-
-/***/ 3707:
-/***/ ((module, __unused_webpack_exports, __nccwpck_require__) => {
-
-"use strict";
-
-const path = __nccwpck_require__(1017);
-const fs = __nccwpck_require__(7147);
-
-const hasYarn = (cwd = process.cwd()) => fs.existsSync(path.resolve(cwd, 'yarn.lock'));
-
-module.exports = hasYarn;
-// TODO: Remove this for the next major release
-module.exports["default"] = hasYarn;
-
-
-/***/ }),
-
 /***/ 3287:
 /***/ ((__unused_webpack_module, exports) => {
 
@@ -30826,16 +30784,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 const exec_1 = __nccwpck_require__(1514);
-const has_yarn_1 = __importDefault(__nccwpck_require__(3707));
-const has_pnpm_1 = __importDefault(__nccwpck_require__(3974));
+const detect_1 = __nccwpck_require__(1985);
 const process_1 = __importDefault(__nccwpck_require__(7282));
 const path_1 = __importDefault(__nccwpck_require__(1017));
-const fs_1 = __importDefault(__nccwpck_require__(7147));
-function hasBun(cwd = process_1.default.cwd()) {
-    return fs_1.default.existsSync(path_1.default.resolve(cwd, 'bun.lockb'));
-}
-const INSTALL_STEP = "install";
-const BUILD_STEP = "build";
 class Term {
     /**
      * Autodetects and gets the current package manager for the current directory, either yarn, pnpm, bun,
@@ -30845,33 +30796,39 @@ class Term {
      * @returns The detected package manager in use, one of `yarn`, `pnpm`, `npm`, `bun`
      */
     getPackageManager(directory) {
-        return has_yarn_1.default(directory) ? "yarn" : has_pnpm_1.default(directory) ? "pnpm" : hasBun(directory) ? "bun" : "npm";
-    }
-    execSizeLimit(branch, skipStep, buildScript, cleanScript, windowsVerbatimArguments, directory, script, packageManager) {
         return __awaiter(this, void 0, void 0, function* () {
-            const manager = packageManager || this.getPackageManager(directory);
+            var _a;
+            return ((_a = (yield (0, detect_1.detect)({
+                cwd: path_1.default.resolve(process_1.default.cwd(), directory),
+                stopDir: path_1.default.resolve(process_1.default.cwd())
+            }))) === null || _a === void 0 ? void 0 : _a.name) || "npm";
+        });
+    }
+    execSizeLimit(_a) {
+        return __awaiter(this, arguments, void 0, function* ({ branch, skipInstall, skipBuild, buildScript, cleanScript, windowsVerbatimArguments, directory, script, packageManager }) {
+            const manager = packageManager || (yield this.getPackageManager(directory));
             let output = "";
             if (branch) {
                 try {
-                    yield exec_1.exec(`git fetch origin ${branch} --depth=1`);
+                    yield (0, exec_1.exec)(`git fetch origin ${branch} --depth=1`);
                 }
                 catch (error) {
                     console.log("Fetch failed", error.message);
                 }
-                yield exec_1.exec(`git checkout -f ${branch}`);
+                yield (0, exec_1.exec)(`git checkout -f ${branch}`);
             }
-            if (skipStep !== INSTALL_STEP && skipStep !== BUILD_STEP) {
-                yield exec_1.exec(`${manager} install`, [], {
+            if (!skipInstall) {
+                yield (0, exec_1.exec)(`${manager} install`, [], {
                     cwd: directory
                 });
             }
-            if (skipStep !== BUILD_STEP) {
+            if (!skipBuild) {
                 const script = buildScript || "build";
-                yield exec_1.exec(`${manager} run ${script}`, [], {
+                yield (0, exec_1.exec)(`${manager} run ${script}`, [], {
                     cwd: directory
                 });
             }
-            const status = yield exec_1.exec(script, [], {
+            const status = yield (0, exec_1.exec)(script, [], {
                 windowsVerbatimArguments,
                 ignoreReturnCode: true,
                 listeners: {
@@ -30882,7 +30839,7 @@ class Term {
                 cwd: directory
             });
             if (cleanScript) {
-                yield exec_1.exec(`${manager} run ${cleanScript}`, [], {
+                yield (0, exec_1.exec)(`${manager} run ${cleanScript}`, [], {
                     cwd: directory
                 });
             }
@@ -30941,19 +30898,39 @@ function run() {
             if (!pr) {
                 throw new Error("No PR found. Only pull_request workflows are supported.");
             }
-            const token = core_1.getInput("github_token");
-            const skipStep = core_1.getInput("skip_step");
-            const buildScript = core_1.getInput("build_script");
-            const cleanScript = core_1.getInput("clean_script");
-            const script = core_1.getInput("script");
-            const packageManager = core_1.getInput("package_manager");
-            const directory = core_1.getInput("directory") || process.cwd();
-            const windowsVerbatimArguments = core_1.getInput("windows_verbatim_arguments") === "true" ? true : false;
+            const token = (0, core_1.getInput)("github_token");
+            const skipBuild = (0, core_1.getInput)("skip_build") === "true";
+            const skipInstall = (0, core_1.getInput)("skip_install") === "true";
+            const buildScript = (0, core_1.getInput)("build_script");
+            const cleanScript = (0, core_1.getInput)("clean_script");
+            const script = (0, core_1.getInput)("script");
+            const packageManager = (0, core_1.getInput)("package_manager");
+            const directory = (0, core_1.getInput)("directory") || process.cwd();
+            const windowsVerbatimArguments = (0, core_1.getInput)("windows_verbatim_arguments") === "true" ? true : false;
             const octokit = new github_1.GitHub(token);
             const term = new Term_1.default();
             const limit = new SizeLimit_1.default();
-            const { status, output } = yield term.execSizeLimit(null, skipStep, buildScript, cleanScript, windowsVerbatimArguments, directory, script, packageManager);
-            const { output: baseOutput } = yield term.execSizeLimit(pr.base.ref, null, buildScript, cleanScript, windowsVerbatimArguments, directory, script, packageManager);
+            const { status, output } = yield term.execSizeLimit({
+                skipBuild,
+                skipInstall,
+                buildScript,
+                cleanScript,
+                windowsVerbatimArguments,
+                directory,
+                script,
+                packageManager
+            });
+            const { output: baseOutput } = yield term.execSizeLimit({
+                branch: pr.base.ref,
+                skipBuild: false,
+                skipInstall: false,
+                buildScript,
+                cleanScript,
+                windowsVerbatimArguments,
+                directory,
+                script,
+                packageManager
+            });
             let base;
             let current;
             try {
@@ -30966,7 +30943,7 @@ function run() {
             }
             const body = [
                 SIZE_LIMIT_HEADING,
-                markdown_table_1.default(limit.formatResults(base, current))
+                (0, markdown_table_1.default)(limit.formatResults(base, current))
             ].join("\r\n");
             const sizeLimitComment = yield fetchPreviousComment(octokit, repo, pr);
             if (!sizeLimitComment) {
@@ -30990,11 +30967,11 @@ function run() {
                 }
             }
             if (status > 0) {
-                core_1.setFailed("Size limit has been exceeded.");
+                (0, core_1.setFailed)("Size limit has been exceeded.");
             }
         }
         catch (error) {
-            core_1.setFailed(error.message);
+            (0, core_1.setFailed)(error.message);
         }
     });
 }
@@ -31155,6 +31132,209 @@ module.exports = require("zlib");
 
 /***/ }),
 
+/***/ 1985:
+/***/ ((__unused_webpack___webpack_module__, __webpack_exports__, __nccwpck_require__) => {
+
+"use strict";
+// ESM COMPAT FLAG
+__nccwpck_require__.r(__webpack_exports__);
+
+// EXPORTS
+__nccwpck_require__.d(__webpack_exports__, {
+  "detect": () => (/* binding */ detect),
+  "getUserAgent": () => (/* binding */ getUserAgent)
+});
+
+;// CONCATENATED MODULE: external "node:fs/promises"
+const promises_namespaceObject = require("node:fs/promises");
+;// CONCATENATED MODULE: external "node:path"
+const external_node_path_namespaceObject = require("node:path");
+;// CONCATENATED MODULE: external "node:process"
+const external_node_process_namespaceObject = require("node:process");
+;// CONCATENATED MODULE: ./node_modules/package-manager-detector/dist/constants.mjs
+const AGENTS = [
+  "npm",
+  "yarn",
+  "yarn@berry",
+  "pnpm",
+  "pnpm@6",
+  "bun",
+  "deno"
+];
+const LOCKS = {
+  "bun.lock": "bun",
+  "bun.lockb": "bun",
+  "deno.lock": "deno",
+  "pnpm-lock.yaml": "pnpm",
+  "pnpm-workspace.yaml": "pnpm",
+  "yarn.lock": "yarn",
+  "package-lock.json": "npm",
+  "npm-shrinkwrap.json": "npm"
+};
+const INSTALL_METADATA = {
+  "node_modules/.deno/": "deno",
+  "node_modules/.pnpm/": "pnpm",
+  "node_modules/.yarn-state.yml": "yarn",
+  // yarn v2+ (node-modules)
+  "node_modules/.yarn_integrity": "yarn",
+  // yarn v1
+  "node_modules/.package-lock.json": "npm",
+  ".pnp.cjs": "yarn",
+  // yarn v3+ (pnp)
+  ".pnp.js": "yarn",
+  // yarn v2 (pnp)
+  "bun.lock": "bun",
+  "bun.lockb": "bun"
+};
+const INSTALL_PAGE = {
+  "bun": "https://bun.sh",
+  "deno": "https://deno.com",
+  "pnpm": "https://pnpm.io/installation",
+  "pnpm@6": "https://pnpm.io/6.x/installation",
+  "yarn": "https://classic.yarnpkg.com/en/docs/install",
+  "yarn@berry": "https://yarnpkg.com/getting-started/install",
+  "npm": "https://docs.npmjs.com/cli/configuring-npm/install"
+};
+
+
+
+;// CONCATENATED MODULE: ./node_modules/package-manager-detector/dist/detect.mjs
+
+
+
+
+
+async function pathExists(path2, type) {
+  try {
+    const stat = await promises_namespaceObject.stat(path2);
+    return type === "file" ? stat.isFile() : stat.isDirectory();
+  } catch {
+    return false;
+  }
+}
+function getUserAgent() {
+  const userAgent = external_node_process_namespaceObject.env.npm_config_user_agent;
+  if (!userAgent) {
+    return null;
+  }
+  const name = userAgent.split("/")[0];
+  return AGENTS.includes(name) ? name : null;
+}
+function* lookup(cwd = external_node_process_namespaceObject.cwd()) {
+  let directory = external_node_path_namespaceObject.resolve(cwd);
+  const { root } = external_node_path_namespaceObject.parse(directory);
+  while (directory && directory !== root) {
+    yield directory;
+    directory = external_node_path_namespaceObject.dirname(directory);
+  }
+}
+async function parsePackageJson(filepath, onUnknown) {
+  return !filepath || !pathExists(filepath, "file") ? null : await handlePackageManager(filepath, onUnknown);
+}
+async function detect(options = {}) {
+  const {
+    cwd,
+    strategies = ["lockfile", "packageManager-field", "devEngines-field"],
+    onUnknown
+  } = options;
+  let stopDir;
+  if (typeof options.stopDir === "string") {
+    const resolved = external_node_path_namespaceObject.resolve(options.stopDir);
+    stopDir = (dir) => dir === resolved;
+  } else {
+    stopDir = options.stopDir;
+  }
+  for (const directory of lookup(cwd)) {
+    for (const strategy of strategies) {
+      switch (strategy) {
+        case "lockfile": {
+          for (const lock of Object.keys(LOCKS)) {
+            if (await pathExists(external_node_path_namespaceObject.join(directory, lock), "file")) {
+              const name = LOCKS[lock];
+              const result = await parsePackageJson(external_node_path_namespaceObject.join(directory, "package.json"), onUnknown);
+              if (result)
+                return result;
+              else
+                return { name, agent: name };
+            }
+          }
+          break;
+        }
+        case "packageManager-field":
+        case "devEngines-field": {
+          const result = await parsePackageJson(external_node_path_namespaceObject.join(directory, "package.json"), onUnknown);
+          if (result)
+            return result;
+          break;
+        }
+        case "install-metadata": {
+          for (const metadata of Object.keys(INSTALL_METADATA)) {
+            const fileOrDir = metadata.endsWith("/") ? "dir" : "file";
+            if (await pathExists(external_node_path_namespaceObject.join(directory, metadata), fileOrDir)) {
+              const name = INSTALL_METADATA[metadata];
+              const agent = name === "yarn" ? isMetadataYarnClassic(metadata) ? "yarn" : "yarn@berry" : name;
+              return { name, agent };
+            }
+          }
+          break;
+        }
+      }
+    }
+    if (stopDir?.(directory))
+      break;
+  }
+  return null;
+}
+function getNameAndVer(pkg) {
+  const handelVer = (version) => version?.match(/\d+(\.\d+){0,2}/)?.[0] ?? version;
+  if (typeof pkg.packageManager === "string") {
+    const [name, ver] = pkg.packageManager.replace(/^\^/, "").split("@");
+    return { name, ver: handelVer(ver) };
+  }
+  if (typeof pkg.devEngines?.packageManager?.name === "string") {
+    return {
+      name: pkg.devEngines.packageManager.name,
+      ver: handelVer(pkg.devEngines.packageManager.version)
+    };
+  }
+  return void 0;
+}
+async function handlePackageManager(filepath, onUnknown) {
+  try {
+    const pkg = JSON.parse(await promises_namespaceObject.readFile(filepath, "utf8"));
+    let agent;
+    const nameAndVer = getNameAndVer(pkg);
+    if (nameAndVer) {
+      const name = nameAndVer.name;
+      const ver = nameAndVer.ver;
+      let version = ver;
+      if (name === "yarn" && ver && Number.parseInt(ver) > 1) {
+        agent = "yarn@berry";
+        version = "berry";
+        return { name, agent, version };
+      } else if (name === "pnpm" && ver && Number.parseInt(ver) < 7) {
+        agent = "pnpm@6";
+        return { name, agent, version };
+      } else if (AGENTS.includes(name)) {
+        agent = name;
+        return { name, agent, version };
+      } else {
+        return onUnknown?.(pkg.packageManager) ?? null;
+      }
+    }
+  } catch {
+  }
+  return null;
+}
+function isMetadataYarnClassic(metadataPath) {
+  return metadataPath.endsWith(".yarn_integrity");
+}
+
+
+
+
+/***/ }),
+
 /***/ 1322:
 /***/ ((module) => {
 
@@ -31204,6 +31384,34 @@ module.exports = JSON.parse('[[[0,44],"disallowed_STD3_valid"],[[45,46],"valid"]
 /******/ 	}
 /******/ 	
 /************************************************************************/
+/******/ 	/* webpack/runtime/define property getters */
+/******/ 	(() => {
+/******/ 		// define getter functions for harmony exports
+/******/ 		__nccwpck_require__.d = (exports, definition) => {
+/******/ 			for(var key in definition) {
+/******/ 				if(__nccwpck_require__.o(definition, key) && !__nccwpck_require__.o(exports, key)) {
+/******/ 					Object.defineProperty(exports, key, { enumerable: true, get: definition[key] });
+/******/ 				}
+/******/ 			}
+/******/ 		};
+/******/ 	})();
+/******/ 	
+/******/ 	/* webpack/runtime/hasOwnProperty shorthand */
+/******/ 	(() => {
+/******/ 		__nccwpck_require__.o = (obj, prop) => (Object.prototype.hasOwnProperty.call(obj, prop))
+/******/ 	})();
+/******/ 	
+/******/ 	/* webpack/runtime/make namespace object */
+/******/ 	(() => {
+/******/ 		// define __esModule on exports
+/******/ 		__nccwpck_require__.r = (exports) => {
+/******/ 			if(typeof Symbol !== 'undefined' && Symbol.toStringTag) {
+/******/ 				Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
+/******/ 			}
+/******/ 			Object.defineProperty(exports, '__esModule', { value: true });
+/******/ 		};
+/******/ 	})();
+/******/ 	
 /******/ 	/* webpack/runtime/compat */
 /******/ 	
 /******/ 	if (typeof __nccwpck_require__ !== 'undefined') __nccwpck_require__.ab = __dirname + "/";
