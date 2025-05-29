@@ -40,7 +40,8 @@ async function run() {
     }
 
     const token = getInput("github_token");
-    const skipStep = getInput("skip_step");
+    const skipBuild = getInput("skip_build") === "true";
+    const skipInstall = getInput("skip_install") === "true";
     const buildScript = getInput("build_script");
     const cleanScript = getInput("clean_script");
     const script = getInput("script");
@@ -52,26 +53,28 @@ async function run() {
     const term = new Term();
     const limit = new SizeLimit();
 
-    const { status, output } = await term.execSizeLimit(
-      null,
-      skipStep,
+    const { status, output } = await term.execSizeLimit({
+        skipBuild,
+        skipInstall,
+        buildScript,
+        cleanScript,
+        windowsVerbatimArguments,
+        directory,
+        script,
+        packageManager
+    });
+
+    const { output: baseOutput } = await term.execSizeLimit({
+      branch: pr.base.ref,
+      skipBuild: false,
+      skipInstall: false,
       buildScript,
       cleanScript,
       windowsVerbatimArguments,
       directory,
       script,
       packageManager
-    );
-    const { output: baseOutput } = await term.execSizeLimit(
-      pr.base.ref,
-      null,
-      buildScript,
-      cleanScript,
-      windowsVerbatimArguments,
-      directory,
-      script,
-      packageManager
-    );
+    });
 
     let base;
     let current;
