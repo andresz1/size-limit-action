@@ -1,5 +1,5 @@
 import { getInput, setFailed } from "@actions/core";
-import { context, GitHub } from "@actions/github";
+import { context, getOctokit } from "@actions/github";
 // @ts-ignore
 import table from "markdown-table";
 import Term from "./Term";
@@ -8,21 +8,16 @@ import SizeLimit from "./SizeLimit";
 const SIZE_LIMIT_HEADING = `## size-limit report 📦 `;
 
 async function fetchPreviousComment(
-  octokit: GitHub,
+  octokit: ReturnType<typeof getOctokit>,
   repo: { owner: string; repo: string },
   pr: { number: number }
 ) {
-  // TODO: replace with octokit.issues.listComments when upgraded to v17
-  const commentList = await octokit.paginate(
-    "GET /repos/:owner/:repo/issues/:issue_number/comments",
-    {
-      ...repo,
-      // eslint-disable-next-line camelcase
-      issue_number: pr.number
-    }
-  );
+  const commentList = await octokit.rest.issues.listComments({
+    ...repo,
+    issue_number: pr.number
+  });
 
-  const sizeLimitComment = commentList.find(comment =>
+  const sizeLimitComment = commentList.data.find(comment =>
     comment.body.startsWith(SIZE_LIMIT_HEADING)
   );
   return !sizeLimitComment ? null : sizeLimitComment;
@@ -46,9 +41,10 @@ async function run() {
     const script = getInput("script");
     const packageManager = getInput("package_manager");
     const directory = getInput("directory") || process.cwd();
+    const minDelta = getInput("min_delta");
     const windowsVerbatimArguments =
       getInput("windows_verbatim_arguments") === "true" ? true : false;
-    const octokit = new GitHub(token);
+    const octokit = getOctokit(token);
     const term = new Term();
     const limit = new SizeLimit();
 
@@ -86,35 +82,43 @@ async function run() {
       throw error;
     }
 
-    const body = [
+    let body = [
       SIZE_LIMIT_HEADING,
-      table(limit.formatResults(base, current))
+      table(
+        limit.formatResults(base, current, {
+          minDelta: minDelta ? Number(minDelta) : 0
+        })
+      )
     ].join("\r\n");
+
+    if (body.length > 65536) body = body.substring(0, 65536);
 
     const sizeLimitComment = await fetchPreviousComment(octokit, repo, pr);
 
     if (!sizeLimitComment) {
       try {
-        await octokit.issues.createComment({
+        await octokit.rest.issues.createComment({
           ...repo,
           // eslint-disable-next-line camelcase
           issue_number: pr.number,
           body
         });
       } catch (error) {
+        console.log(error);
         console.log(
           "Error creating comment. This can happen for PR's originating from a fork without write permissions."
         );
       }
     } else {
       try {
-        await octokit.issues.updateComment({
+        await octokit.rest.issues.updateComment({
           ...repo,
           // eslint-disable-next-line camelcase
           comment_id: sizeLimitComment.id,
           body
         });
       } catch (error) {
+        console.log(error);
         console.log(
           "Error updating comment. This can happen for PR's originating from a fork without write permissions."
         );

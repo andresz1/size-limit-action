@@ -63,7 +63,7 @@ describe("SizeLimit", () => {
       }
     };
 
-    expect(limit.formatResults(base, current)).toEqual([
+    expect(limit.formatResults(base, current, { minDelta: 0 })).toEqual([
       SizeLimit.TIME_RESULTS_HEADER,
       [
         "dist/index.js",
@@ -90,7 +90,7 @@ describe("SizeLimit", () => {
       }
     };
 
-    expect(limit.formatResults(base, current)).toEqual([
+    expect(limit.formatResults(base, current, { minDelta: 0 })).toEqual([
       SizeLimit.SIZE_RESULTS_HEADER,
       ["dist/index.js", "98.53 KB (-9.02% 🔽)"]
     ]);
@@ -115,7 +115,7 @@ describe("SizeLimit", () => {
       }
     };
 
-    expect(limit.formatResults(base, current)).toEqual([
+    expect(limit.formatResults(base, current, { minDelta: 0 })).toEqual([
       SizeLimit.SIZE_RESULTS_HEADER,
       ["dist/index.js", "98.53 KB (-9.02% 🔽)"],
       ["dist/new.js", "98.53 KB (+100% 🔺)"]
@@ -137,10 +137,39 @@ describe("SizeLimit", () => {
       }
     };
 
-    expect(limit.formatResults(base, current)).toEqual([
+    expect(limit.formatResults(base, current, { minDelta: 0 })).toEqual([
       SizeLimit.SIZE_RESULTS_HEADER,
       ["dist/index.js", "0 B (-100% 🔽)"],
       ["dist/new.js", "98.53 KB (+100% 🔺)"]
+    ]);
+  });
+
+  test("should ignore changes below minDelta", () => {
+    const limit = new SizeLimit();
+    const base = {
+      "dist/index.js": {
+        name: "dist/index.js",
+        size: 110894
+      },
+      "dist/unchanged.js": {
+        name: "dist/index.js",
+        size: 110894
+      }
+    };
+    const current = {
+      "dist/index.js": {
+        name: "dist/index.js",
+        size: 150894
+      },
+      "dist/unchanged.js": {
+        name: "dist/index.js",
+        size: 110894
+      }
+    };
+
+    expect(limit.formatResults(base, current, { minDelta: 5 })).toEqual([
+      SizeLimit.SIZE_RESULTS_HEADER,
+      ["dist/index.js", "147.36 KB (+36.08% 🔺)"]
     ]);
   });
 });

@@ -1,19 +1,19 @@
-name: 'size-limit-action'
-description: 'size-limit action'
-author: 'Andres Alvarez <a.alvarez.sor@gmail.com>'
+name: "size-limit-action"
+description: "size-limit action"
+author: "Andres Alvarez <a.alvarez.sor@gmail.com>"
 branding:
-  icon: 'activity'
-  color: 'green'
+  icon: "activity"
+  color: "green"
 inputs:
   github_token:
     required: true
-    description: 'a github access token'
+    description: "a github access token"
   build_script:
     required: false
-    description: 'a custom npm script to build'
+    description: "a custom npm script to build"
   clean_script:
     required: false
-    description: 'a npm script to clean up build directory'
+    description: "a npm script to clean up build directory"
   skip_step:
     required: false
     description: 'which step to skip, either "install" or "build"'
@@ -31,6 +31,9 @@ inputs:
   package_manager:
     required: false
     description: "The package manager used to run the build and install commands. If not provided, the manager will be auto detected. Example values: `yarn`, `npm`, `pnpm`, `bun`."
+  min_delta:
+    required: false
+    description: "If specified, only changes exceeding the delta will be reported"
 runs:
-  using: 'node20'
-  main: 'dist/index.js'
+  using: "node20"
+  main: "dist/index.js"
