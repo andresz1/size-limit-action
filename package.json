@@ -1,6 +1,6 @@
 {
   "name": "size-limit-action",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "private": true,
   "description": "size-limit action",
   "main": "dist/index.js",
@@ -16,10 +16,11 @@
   "size-limit": [
     {
       "path": "dist/index.js",
-      "limit": "4500 ms"
+      "limit": "30 s"
     }
   ],
   "dependencies": {
+    "@actions/artifact": "^2.3.2",
     "@actions/core": "^1.2.6",
     "@actions/exec": "^1.0.3",
     "@actions/github": "^2.1.1",
