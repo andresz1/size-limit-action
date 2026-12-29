@@ -15,7 +15,7 @@
       NODE_OPTIONS = "--openssl-legacy-provider";
 
       packages = with pkgs; [
-        nodejs_20
+        nodejs_24
       ];
     };
 
