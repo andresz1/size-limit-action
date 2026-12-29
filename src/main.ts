@@ -75,7 +75,11 @@ async function run() {
 
     const body = [
       SIZE_LIMIT_HEADING,
-      table(limit.formatResults(base, current))
+      ...limit
+        .formatTables(base, current)
+        .map(({ title, rows }) =>
+          title ? `### ${title}\r\n\r\n${table(rows)}\r\n` : table(rows)
+        )
     ].join("\r\n");
 
     const sizeLimitComment = await fetchPreviousComment(octokit, repo, pr);

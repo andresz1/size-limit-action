@@ -31460,6 +31460,7 @@ const EmptyResult = {
     loading: 0,
     total: 0
 };
+const GROUP_SEPARATOR = " / ";
 class SizeLimit {
     formatBytes(size) {
         return bytes_1.default.format(size, { unitSeparator: " " });
@@ -31519,8 +31520,11 @@ class SizeLimit {
         }, {});
     }
     formatResults(base, current) {
-        const names = [...new Set([...Object.keys(base), ...Object.keys(current)])];
-        const isSize = names.some((name) => current[name] && current[name].total === undefined);
+        // The current results set the order of the rows. The deleted rows go first,
+        // so that the last current row, such as a total, stays last.
+        const deleted = Object.keys(base).filter(name => !(name in current));
+        const names = [...deleted, ...Object.keys(current)];
+        const isSize = names.some((name) => (current[name] || base[name]).total === undefined);
         const header = isSize
             ? SizeLimit.SIZE_RESULTS_HEADER
             : SizeLimit.TIME_RESULTS_HEADER;
@@ -31533,6 +31537,30 @@ class SizeLimit {
             return this.formatTimeResult(name, baseResult, currentResult);
         });
         return [header, ...fields];
+    }
+    // Makes one table for each group. The group is the part of the name before
+    // the first " / ". Names without a group go in one table without a title.
+    formatTables(base, current) {
+        const groups = new Map();
+        const add = (side, results) => {
+            for (const [fullName, result] of Object.entries(results)) {
+                const index = fullName.indexOf(GROUP_SEPARATOR);
+                const title = index === -1 ? "" : fullName.slice(0, index);
+                const name = index === -1
+                    ? fullName
+                    : fullName.slice(index + GROUP_SEPARATOR.length);
+                if (!groups.has(title))
+                    groups.set(title, { base: {}, current: {} });
+                groups.get(title)[side][name] = Object.assign(Object.assign({}, result), { name });
+            }
+        };
+        // The current results go first, so that they set the order of the tables.
+        add("current", current);
+        add("base", base);
+        return [...groups].map(([title, group]) => ({
+            title,
+            rows: this.formatResults(group.base, group.current)
+        }));
     }
 }
 SizeLimit.SIZE_RESULTS_HEADER = ["Path", "Size"];
@@ -31665,7 +31693,9 @@ function run() {
             }
             const body = [
                 SIZE_LIMIT_HEADING,
-                (0, markdown_table_1.default)(limit.formatResults(base, current))
+                ...limit
+                    .formatTables(base, current)
+                    .map(({ title, rows }) => title ? `### ${title}\r\n\r\n${(0, markdown_table_1.default)(rows)}\r\n` : (0, markdown_table_1.default)(rows))
             ].join("\r\n");
             const sizeLimitComment = yield fetchPreviousComment(octokit, repo, pr);
             if (!sizeLimitComment) {

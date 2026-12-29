@@ -17,6 +17,10 @@ const EmptyResult = {
   total: 0
 };
 
+type Results = { [name: string]: IResult };
+
+const GROUP_SEPARATOR = " / ";
+
 class SizeLimit {
   static SIZE_RESULTS_HEADER = ["Path", "Size"];
 
@@ -136,9 +140,12 @@ class SizeLimit {
     base: { [name: string]: IResult },
     current: { [name: string]: IResult }
   ): Array<Array<string>> {
-    const names = [...new Set([...Object.keys(base), ...Object.keys(current)])];
+    // The current results set the order of the rows. The deleted rows go first,
+    // so that the last current row, such as a total, stays last.
+    const deleted = Object.keys(base).filter(name => !(name in current));
+    const names = [...deleted, ...Object.keys(current)];
     const isSize = names.some(
-      (name: string) => current[name] && current[name].total === undefined
+      (name: string) => (current[name] || base[name]).total === undefined
     );
     const header = isSize
       ? SizeLimit.SIZE_RESULTS_HEADER
@@ -154,6 +161,38 @@ class SizeLimit {
     });
 
     return [header, ...fields];
+  }
+
+  // Makes one table for each group. The group is the part of the name before
+  // the first " / ". Names without a group go in one table without a title.
+  formatTables(
+    base: Results,
+    current: Results
+  ): Array<{ title: string; rows: Array<Array<string>> }> {
+    const groups = new Map<string, { base: Results; current: Results }>();
+
+    const add = (side: "base" | "current", results: Results) => {
+      for (const [fullName, result] of Object.entries(results)) {
+        const index = fullName.indexOf(GROUP_SEPARATOR);
+        const title = index === -1 ? "" : fullName.slice(0, index);
+        const name =
+          index === -1
+            ? fullName
+            : fullName.slice(index + GROUP_SEPARATOR.length);
+
+        if (!groups.has(title)) groups.set(title, { base: {}, current: {} });
+        groups.get(title)[side][name] = { ...result, name };
+      }
+    };
+
+    // The current results go first, so that they set the order of the tables.
+    add("current", current);
+    add("base", base);
+
+    return [...groups].map(([title, group]) => ({
+      title,
+      rows: this.formatResults(group.base, group.current)
+    }));
   }
 }
 export default SizeLimit;
